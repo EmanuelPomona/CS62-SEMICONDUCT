@@ -19,6 +19,13 @@ public class InfluenceRanking {
     private static final double TOLERANCE = 1e-10;
     private static final int MAX_ITERATIONS = 200;
 
+    /**
+     * Calculates the influence of each stock by summing weights. If no edge then score of 0.
+     * 
+     * @param graph the directed weighted influence graph
+     * @return a HashMap mapping each ticker to its weighted out-degree score
+     * @throws IllegalArgumentException if an edge has an invalid weight
+     */
     public static HashMap<String, Double> weightedOutDegree (InfluenceGraph graph) {
         HashMap <String, Double> scores = new HashMap<>();
 
@@ -34,6 +41,14 @@ public class InfluenceRanking {
         return scores;
     }
 
+    /**
+     * Calculates the network influence of each stock using reversed weighted Pagerank. So each stock has equal scores at first but after each iteration,
+     * the stocks distirbute their scores to potential leaders porportiante to their edge weight.
+     * 
+     * @param graph the directed weighted graph
+     * @return HashMap mapping each ticker to its PageRank score
+     * @throws IllegalArgumentException if an edge has an invalid weight
+     */
     public static HashMap<String, Double> reversedPageRank(InfluenceGraph graph) {
 
         ArrayList<String> tickers = graph.getVertices();
@@ -103,6 +118,13 @@ public class InfluenceRanking {
         return scores;
     }
 
+    /**
+     * Sorts the stock tickers in descending order based on their influence scores.
+     * Stocks with equal scores are then sorted alphabetically.
+     * 
+     * @param scores a map containing stock tickers and their scores
+     * @return an ArrayList of tickers order from high to low
+     */
     public static ArrayList<String> rankStocks(Map<String, Double> scores) {
 
         ArrayList<String> tickers = new ArrayList<>(scores.keySet());
@@ -117,6 +139,14 @@ public class InfluenceRanking {
     }
 
 
+    /**
+     * Validates and retrieves the correlation weight of an edge.
+     * Valid weights are finite and greater than zero and less than or equal to one.
+     * 
+     * @param edge the edge whose weight is being validated
+     * @return the validated edge weight
+     * @throws IllegalArgumentException if the edge weight is not valid
+     */
     private static double checkedWeight(Edge edge) {
 
         double weight = edge.getWeight();
@@ -127,7 +157,13 @@ public class InfluenceRanking {
         return weight;
     }
 
-
+    /**
+     * Test the methods in the class and the weight out-degree and reversed weighted PageRank algorithsm using the historical semiconductor stock dataset.
+     * Loads the data and calculates percentage retursn, constructs the graph, and displays the results.
+     * 
+     * @param args command-line argus
+     * @throws IOException if the historical data not readable
+     */
     public static void main(String[] args) throws IOException {
 
         HashMap<String, HashMap<Instant, Double>> returns = ReturnCalculator.calculateReturns(DataLoader.loadData("data/semiconductor_prices.csv"));
@@ -139,6 +175,9 @@ public class InfluenceRanking {
     }
 
 
+    /**
+     * Displays the stock influene rankings in a table containig each stocks rank ticker and influence score.
+     */
     private static void printRanking(String title, Map<String, Double> scores) {
 
         System.out.println("\n" + title);

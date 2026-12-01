@@ -4,6 +4,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 
+/**
+ * 
+ * GraphBuilder class creates the directed weighted graph using historical stock returns. 
+ * It traverses every possible ordered pair of stocks and uses the correlationcalculator class to
+ * calculate their 30-minute lead-lag correlations. If a correlation meets the threshold of 0.03, 
+ * then it creates and edge and adds it to the influence graph. All stocks are included as verticies,
+ * regardless of their relationshps.
+ */
 public class GraphBuilder {
 
     public static final double DEFAULT = 0.03;

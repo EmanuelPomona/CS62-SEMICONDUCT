@@ -4,7 +4,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
-
+/**
+ * 
+ * InfluenceRanking class that ranks the semiconductor stocks based on their historical influence within a directed weighted graph.
+ * 
+ * The class implements 2 ranking algorithms. The weighted out-degree and reversed weighted PageRank algorithms.
+ * The weighted out-degree algo measures direct influence by summing outgoing edge weights whereas the pagerank algo
+ * measures network-wide influence by distibuting the ranking scores. Then it stores the calculated influence scores in HashMaps
+ * and sorts the stocks in descending order using the scores.
+ */
 public class InfluenceRanking {
 
     private static final double DAMPING = 0.85;

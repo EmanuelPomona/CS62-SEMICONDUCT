@@ -6,7 +6,7 @@ import java.util.HashMap;
 
 public class GraphBuilder {
 
-    public static final double DEFAULT = 0.10;
+    public static final double DEFAULT = 0.03;
 
     public static InfluenceGraph buildGraph (HashMap<String, HashMap<Instant, Double>> returns, double threshold) {
 
@@ -36,9 +36,38 @@ public class GraphBuilder {
                 }
             }
         }
+
+        return graph;
+
     }
 
+    public static void main(String[] args) throws IOException {
+        double threshold = DEFAULT;
 
+        if (args.length > 0) {
+            threshold = Double.parseDouble(args[0]);
+        }
 
+        HashMap<String, ArrayList<PricePoint>> stockData = DataLoader.loadData("data/semiconductor_prices.csv");
+        HashMap<String, HashMap<Instant, Double>> returns = ReturnCalculator.calculateReturns(stockData);
+
+        InfluenceGraph graph = buildGraph(returns, threshold);
+
+        System.out.println("INFLUENCE GRAPH CONSTRUCTION COMPLETE");
+        System.out.printf("Correlation threshold: %.4f%n", threshold);
+        System.out.println("Vertices: " + graph.vertexCount());
+        System.out.println("Directional pairs evaluated: " + graph.vertexCount() * (graph.vertexCount() - 1));
+        System.out.println("Edges: " + graph.edgeCount());
+
+        ArrayList<Edge> edges = graph.getAllEdges();
+
+        edges.sort(Comparator.comparingDouble(Edge::getWeight).reversed());
+
+        System.out.println("\nTop 10 strongest edges:");
+
+        for (int i = 0; i < Math.min(10, edges.size()); i++) {
+            System.out.println(edges.get(i));
+        }
+    }
 }
 

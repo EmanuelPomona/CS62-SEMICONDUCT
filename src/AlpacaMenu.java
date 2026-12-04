@@ -1,3 +1,4 @@
+import java.io.FileReader;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.*;
@@ -6,7 +7,6 @@ import java.util.*;
 import java.util.regex.*;
 
 // Small menu to pick tickers + dates, pull 30 min bars from Alpaca, and save a CSV for DataLoader.
-// Needs a .env file with ALPACA_API_KEY and ALPACA_SECRET_KEY.
 public class AlpacaMenu {
 
     static final String DEFAULT_TICKERS = "NVDA,AMD,AVGO,QCOM,MRVL,ARM,TSM,INTC,GFS,UMC,MU,WDC,STX,SNDK,"
@@ -56,31 +56,18 @@ public class AlpacaMenu {
         }
     }
 
-    // reads the .env file (checks the current folder and src/)
+    // reads the .env file
     static void loadKeys() throws Exception {
-        for (String file : new String[] {".env", "src/.env"}) {
-            if (!Files.exists(Paths.get(file))) {
-                continue;
-            }
-            for (String line : Files.readAllLines(Paths.get(file))) {
-                String[] parts = line.trim().split("=", 2);
-                if (parts.length < 2) {
-                    continue;
-                }
-                if (parts[0].trim().equals("ALPACA_API_KEY")) {
-                    key = parts[1].trim();
-                } else if (parts[0].trim().equals("ALPACA_SECRET_KEY")) {
-                    secret = parts[1].trim();
-                }
-            }
+        Properties env = new Properties();
+        try (FileReader reader = new FileReader(".env")) {
+            env.load(reader);
         }
+
+        key = env.getProperty("ID").trim();
+        secret = env.getProperty("KEY").trim();
     }
 
     static void download() throws Exception {
-        if (key == null || secret == null) {
-            System.out.println("Couldn't find the API keys in .env");
-            return;
-        }
 
         HttpClient client = HttpClient.newHttpClient();
         TreeMap<String, String> rows = new TreeMap<>();   // sorted by ticker then time, no duplicates

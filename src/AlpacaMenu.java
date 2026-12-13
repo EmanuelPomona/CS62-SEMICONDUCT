@@ -70,7 +70,7 @@ public class AlpacaMenu {
     static void download() throws Exception {
 
         HttpClient client = HttpClient.newHttpClient();
-        TreeMap<String, String> rows = new TreeMap<>();   // sorted by ticker then time, no duplicates
+        TreeMap<String, String> rows = new TreeMap<>(); 
         String token = null;
 
         do {

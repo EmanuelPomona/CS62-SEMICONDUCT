@@ -4,6 +4,10 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.io.IOException;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,11 +30,10 @@ import javax.swing.SwingUtilities;
  */
 public class semiGUI {
 
-    private static final String DATA_FILE = "data/semiconductor_prices_2022-2026.csv";
+    private static final String ORIGINAL_DATA_FILE = "data/semiconductor_prices_2022-2026.csv";
     private static final int TOP_K = 5;
 
-    // The newest date in the CSV
-    private static final String DATA_THROUGH = "2026-12-11";
+    private static final ZoneId MARKET_ZONE = ZoneId.of("America/New_York");
 
     private JFrame frame;
     private JTextField startField;
@@ -38,6 +41,16 @@ public class semiGUI {
     private ArrayList<JCheckBox> checkBoxes;
     private JButton stockButton;
     private JTextArea output;
+
+    // Analysis settings
+    private JComboBox<String> timeframeBox;
+    private JTextField lagField;
+    private JTextField thresholdField;
+    private JTextField minObservationsField;
+    private JLabel dataThroughLabel;
+    private String loadedFile;
+    private AnalysisConfig config;
+    private ArrayList<Instant> dates;
 
     // Stock price history
     private HashMap<String, ArrayList<PricePoint>> allData;
@@ -49,7 +62,8 @@ public class semiGUI {
      */
     public semiGUI() throws IOException {
         // Load data
-        allData = DataLoader.loadData(DATA_FILE);
+        loadedFile = filePathFor("30Min");
+        allData = DataLoader.loadData(loadedFile);
         String[] tickers = AlpacaMenu.DEFAULT_TICKERS.split(",");
 
         // Top row
@@ -65,14 +79,34 @@ public class semiGUI {
         updateStockButton();
 
         //adds the first row
-        inputRow.add(new JLabel("Data through: " + DATA_THROUGH + "      Start:"));
+        dataThroughLabel = new JLabel();
+        updateDataThrough();
+        inputRow.add(dataThroughLabel);
+        inputRow.add(new JLabel("Start:"));
         inputRow.add(startField);
         inputRow.add(new JLabel("End (not included):"));
         inputRow.add(endField);
         inputRow.add(new JLabel("Stocks:"));
         inputRow.add(stockButton);
 
-        //Second row, for each calculation
+        //Second row, for the analysis settings
+        JPanel settingsRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
+
+        timeframeBox = new JComboBox<>(new String[]{"30Min", "1Hour", "4Hour", "1Day"});
+        lagField = new JTextField("1", 4);
+        thresholdField = new JTextField(String.valueOf(GraphBuilder.DEFAULT), 5);
+        minObservationsField = new JTextField("30", 5);
+
+        settingsRow.add(new JLabel("Timeframe:"));
+        settingsRow.add(timeframeBox);
+        settingsRow.add(new JLabel("Lag (periods):"));
+        settingsRow.add(lagField);
+        settingsRow.add(new JLabel("Threshold:"));
+        settingsRow.add(thresholdField);
+        settingsRow.add(new JLabel("Min. observations:"));
+        settingsRow.add(minObservationsField);
+
+        //Third row, for each calculation
         JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
         //creates the buttons
         JButton overviewButton = new JButton("Overview");
@@ -87,13 +121,14 @@ public class semiGUI {
         buttonRow.add(profileButton);
 
         //stacks rows
-        JPanel top = new JPanel(new GridLayout(2, 1));
+        JPanel top = new JPanel(new GridLayout(3, 1));
         top.add(inputRow);
+        top.add(settingsRow);
         top.add(buttonRow);
 
         //Center - text area
         //initial text
-        output = new JTextArea("Pick a date range and stocks, then click a button.");
+        output = new JTextArea("Pick a date range, stocks and analysis settings, then click a button.");
         output.setEditable(false);
         output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
 
@@ -184,7 +219,50 @@ public class semiGUI {
     }
 
     /**
-     * Calculates 30-minute returns for the checked stocks between the two dates.
+     * Finds the CSV for the selected timeframe, including the original GUI file.
+     */
+    private String filePathFor(String timeframe) {
+
+        String filePath = AnalysisConfig.defaultFilePath(timeframe);
+
+        if (timeframe.equals("30Min") && !Files.exists(Paths.get(filePath))
+                && Files.exists(Paths.get(ORIGINAL_DATA_FILE))) {
+
+            return ORIGINAL_DATA_FILE;
+        }
+
+        return filePath;
+    }
+
+    /**
+     * Displays the newest date in the currently loaded CSV.
+     */
+    private void updateDataThrough() {
+
+        Instant latest = null;
+
+        for (ArrayList<PricePoint> prices : allData.values()) {
+
+            if (!prices.isEmpty()) {
+
+                Instant time = prices.get(prices.size() - 1).getTimestamp();
+
+                if (latest == null || time.isAfter(latest)) {
+                    latest = time;
+                }
+            }
+        }
+
+        if (latest == null) {
+            dataThroughLabel.setText("Loaded data through: N/A");
+        } else {
+            dataThroughLabel.setText("Loaded data through: " + latest.atZone(MARKET_ZONE).toLocalDate());
+        }
+    }
+
+    /**
+     * Calculates returns for the checked stocks between the two dates
+     * using the selected analysis settings.
      *
      * @return each checked stock's returns, or null if the input is invalid
      */
@@ -193,8 +271,9 @@ public class semiGUI {
         Instant endDate;
 
         try {
-            startDate = Instant.parse(startField.getText() + "T00:00:00Z");
-            endDate = Instant.parse(endField.getText() + "T00:00:00Z");
+            startDate = LocalDate.parse(startField.getText().trim()).atStartOfDay(MARKET_ZONE).toInstant();
+            endDate = LocalDate.parse(endField.getText().trim()).atStartOfDay(MARKET_ZONE).toInstant();
+
         } catch (DateTimeParseException e) {
             showError("Dates must look like 2026-10-01 (year-month-day).");
             return null;
@@ -205,15 +284,50 @@ public class semiGUI {
             return null;
         }
 
+        // Read and validate the selected analysis settings.
+        AnalysisConfig newConfig;
+
+        try {
+            String timeframe = (String) timeframeBox.getSelectedItem();
+            int lag = Integer.parseInt(lagField.getText().trim());
+            double threshold = Double.parseDouble(thresholdField.getText().trim());
+            int minObservations = Integer.parseInt(minObservationsField.getText().trim());
+            String filePath = filePathFor(timeframe);
+
+            newConfig = new AnalysisConfig(timeframe, lag, threshold, minObservations, filePath);
+
+            // Only load another CSV if the selected dataset has changed.
+            if (!filePath.equals(loadedFile)) {
+                allData = DataLoader.loadData(filePath);
+                loadedFile = filePath;
+                updateDataThrough();
+            }
+
+        } catch (IOException e) {
+            showError("Could not load the selected CSV. Download it using AlpacaMenu first.\n" + e.getMessage());
+            return null;
+
+        } catch (IllegalArgumentException e) {
+            showError("Invalid analysis settings: " + e.getMessage());
+            return null;
+        }
+
         // Keep only the checked stocks that fall between the two dates
         HashMap<String, ArrayList<PricePoint>> stocksChoosen = new HashMap<>();
         ArrayList<String> checked = checkedTickers();
+
         //go through each checked stock
         for (int i = 0; i < checked.size(); i++) {
             String ticker = checked.get(i);
             ArrayList<PricePoint> prices = allData.get(ticker);
+
+            // A stock may not exist in every timeframe's CSV.
+            if (prices == null) {
+                continue;
+            }
+
             ArrayList<PricePoint> kept = new ArrayList<>();
-            
+
             //keeps the dates that fall within the period
             for (int j = 0; j < prices.size(); j++) {
                 Instant time = prices.get(j).getTimestamp();
@@ -222,18 +336,54 @@ public class semiGUI {
                     kept.add(prices.get(j));
                 }
             }
+
             //if prices are kept add it to stocksChoosen. This guardrail ensures that theres something from the bars,
             // could be problamatic for stocks who don't have data in the range like Sandisk which IPO'd in 2025
             if (!kept.isEmpty()) {
                 stocksChoosen.put(ticker, kept);
             }
         }
+
         if (stocksChoosen.size() < 2) {
             showError("At least two checked stocks need data between these dates.");
             return null;
         }
+
+        // Use the shared calendar from all stocks, not just the checked ones.
+        ArrayList<Instant> newDates = new ArrayList<>();
+
+        if (newConfig.isDaily()) {
+            newDates = ReturnCalculator.tradingDates(allData);
+        }
+
         //sends filtered data to the return calculator
-        return ReturnCalculator.calculateReturns(stocksChoosen);
+        try {
+
+            HashMap<String, HashMap<Instant, Double>> returns =
+                    ReturnCalculator.calculateReturns(stocksChoosen, newConfig, newDates);
+
+            int stocksWithReturns = 0;
+
+            for (HashMap<Instant, Double> stockReturns : returns.values()) {
+                if (!stockReturns.isEmpty()) {
+                    stocksWithReturns++;
+                }
+            }
+
+            if (stocksWithReturns < 2) {
+                showError("At least two checked stocks need usable returns. Check the timeframe and date range.");
+                return null;
+            }
+
+            config = newConfig;
+            dates = newDates;
+
+            return returns;
+
+        } catch (IllegalArgumentException e) {
+            showError(e.getMessage());
+            return null;
+        }
     }
 
     /**
@@ -243,11 +393,12 @@ public class semiGUI {
      */
     private InfluenceGraph buildGraph() {
         HashMap<String, HashMap<Instant, Double>> returns = calculateReturns();
+
         if (returns == null) {
             return null;
         }
-        
-        return GraphBuilder.buildGraph(returns, GraphBuilder.DEFAULT);
+
+        return GraphBuilder.buildGraph(returns, dates, config);
     }
 
     /**
@@ -269,15 +420,14 @@ public class semiGUI {
         text += "Stocks (vertices): " + stocks + "\n";
         text += "Possible directional pairs: " + stocks * (stocks - 1) + "\n";
         text += "Influence links (edges): " + graph.edgeCount() + "\n";
-        text += "Correlation threshold: " + GraphBuilder.DEFAULT + "\n";
-        text += "Time Window: 30 minutes\n\n";
+        text += analysisSettings() + "\n";
 
         //sorts edges by weight
         ArrayList<Edge> edges = graph.getAllEdges();
         edges.sort((a, b) -> Double.compare(b.getWeight(), a.getWeight()));
-  
 
-        text += "Strongest Links: (leader -> follower 30 minutes later)\n";
+        text += "Strongest Links: (leader -> follower at " + config.lagDescription() + " lag)\n";
+
         //prints the strongest links
         //min makes it either 10 or if its smaller
         for (int i = 0; i < Math.min(10, edges.size()); i++) {
@@ -285,7 +435,7 @@ public class semiGUI {
         }
 
         if (edges.isEmpty()) {
-            text += "None. Try a longer date range or more stocks.\n";
+            text += "None. Try a longer date range, shorter lag, or review the threshold and minimum observations.\n";
         }
 
         output.setText(text);
@@ -300,6 +450,7 @@ public class semiGUI {
         if (graph == null) {
             return;
         }
+
         // Calculate influence rankings
         Map<String, Double> direct = InfluenceRanking.weightedOutDegree(graph);
         Map<String, Double> network = InfluenceRanking.reversedPageRank(graph);
@@ -307,6 +458,7 @@ public class semiGUI {
         ArrayList<String> networkOrder = InfluenceRanking.rankStocks(network);
 
         String text = "RANKINGS: " + startField.getText() + " to " + endField.getText() + "\n";
+        text += analysisSettings() + "\n";
         text += "Direct = weighted out-degree. Network = reversed PageRank.\n\n";
         text += "Rank\tDirect\t\t\tNetwork\n";
 
@@ -328,7 +480,7 @@ public class semiGUI {
     }
 
     /**
-     * Stock profile button asks for a stock, then shows its links and both ranks 
+     * Stock profile button asks for a stock, then shows its links and both ranks
      * and its top 5 followers and leaders.
      */
     private void showProfile() {
@@ -349,6 +501,7 @@ public class semiGUI {
             showError(ticker + " has no data between these dates.");
             return;
         }
+
         // influence rankings
         Map<String, Double> direct = InfluenceRanking.weightedOutDegree(graph);
         Map<String, Double> network = InfluenceRanking.reversedPageRank(graph);
@@ -358,19 +511,24 @@ public class semiGUI {
         StockAnalyzer analyzer = new StockAnalyzer(graph);
         ArrayList<Edge> followers = analyzer.topFollowers(ticker, TOP_K);
         ArrayList<Edge> leaders = analyzer.topLeaders(ticker, TOP_K);
+
         // followers and leaders
         String text = "STOCK PROFILE: " + ticker + "\n\n";
+        text += analysisSettings() + "\n";
         text += "Leads (outgoing links): " + graph.outDegree(ticker) + "\n";
         text += "Led by (incoming links): " + graph.inDegree(ticker) + "\n";
+
         //rounds 4 decimal places
         text += String.format("Direct influence:  %.4f (rank %d)%n", direct.get(ticker), directOrder.indexOf(ticker) + 1);
         text += String.format("Network influence: %.4f (rank %d)%n", network.get(ticker), networkOrder.indexOf(ticker) + 1);
 
         text += "\nTOP " + TOP_K + " FOLLOWERS (stocks " + ticker + " leads)\n";
+
         //show followers and leaders
         for (int i = 0; i < followers.size(); i++) {
             text += (i + 1) + "- " + followers.get(i) + "\n";
         }
+
         //if there are no followers
         if (followers.isEmpty()) {
             text += "None at or above the threshold.\n";
@@ -381,12 +539,24 @@ public class semiGUI {
         for (int i = 0; i < leaders.size(); i++) {
             text += (i + 1) + "- " + leaders.get(i) + "\n";
         }
+
         //if there are no leaders
         if (leaders.isEmpty()) {
             text += "None at or above the threshold.\n";
         }
 
         output.setText(text);
+    }
+
+    /**
+     * Describes the analysis settings used for the displayed results.
+     */
+    private String analysisSettings() {
+
+        return "Timeframe: " + config.getTimeframe() + "\n"
+                + "Lag: " + config.lagDescription() + "\n"
+                + "Correlation threshold: " + config.getThreshold() + "\n"
+                + "Minimum observations: " + config.getMinObservations() + "\n";
     }
 
     /**
@@ -397,6 +567,7 @@ public class semiGUI {
     private String pickStock() {
         //pulls current checked stock tickers
         ArrayList<String> pickedStocks = checkedTickers();
+
         if (pickedStocks.isEmpty()) {
             showError("Check at least one stock in the Stocks dropdown.");
             return null;
@@ -411,6 +582,7 @@ public class semiGUI {
         if (answer != JOptionPane.OK_OPTION) {
             return null;
         }
+
         return (String) dropdown.getSelectedItem();
     }
 
@@ -430,7 +602,7 @@ public class semiGUI {
             try {
                 new semiGUI();
             } catch (IOException e) {
-                JOptionPane.showMessageDialog(null, "Could not load " + DATA_FILE + ": " + e.getMessage());
+                JOptionPane.showMessageDialog(null, "Could not load the initial CSV: " + e.getMessage());
             }
         });
     }

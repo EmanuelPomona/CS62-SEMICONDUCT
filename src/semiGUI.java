@@ -6,8 +6,6 @@ import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,7 +28,6 @@ import javax.swing.SwingUtilities;
  */
 public class semiGUI {
 
-    private static final String ORIGINAL_DATA_FILE = "data/semiconductor_prices_2022-2026.csv";
     private static final int TOP_K = 5;
 
     private static final ZoneId MARKET_ZONE = ZoneId.of("America/New_York");
@@ -62,7 +59,7 @@ public class semiGUI {
      */
     public semiGUI() throws IOException {
         // Load data
-        loadedFile = filePathFor("30Min");
+        loadedFile = AnalysisConfig.downloadPath("30Min");
         allData = DataLoader.loadData(loadedFile);
         String[] tickers = AlpacaMenu.DEFAULT_TICKERS.split(",");
 
@@ -219,22 +216,6 @@ public class semiGUI {
     }
 
     /**
-     * Finds the CSV for the selected timeframe, including the original GUI file.
-     */
-    private String filePathFor(String timeframe) {
-
-        String filePath = AnalysisConfig.defaultFilePath(timeframe);
-
-        if (timeframe.equals("30Min") && !Files.exists(Paths.get(filePath))
-                && Files.exists(Paths.get(ORIGINAL_DATA_FILE))) {
-
-            return ORIGINAL_DATA_FILE;
-        }
-
-        return filePath;
-    }
-
-    /**
      * Displays the newest date in the currently loaded CSV.
      */
     private void updateDataThrough() {
@@ -292,7 +273,7 @@ public class semiGUI {
             int lag = Integer.parseInt(lagField.getText().trim());
             double threshold = Double.parseDouble(thresholdField.getText().trim());
             int minObservations = Integer.parseInt(minObservationsField.getText().trim());
-            String filePath = filePathFor(timeframe);
+            String filePath = AnalysisConfig.downloadPath(timeframe);
 
             newConfig = new AnalysisConfig(timeframe, lag, threshold, minObservations, filePath);
 

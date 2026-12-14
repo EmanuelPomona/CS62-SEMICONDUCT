@@ -38,8 +38,6 @@ public class semiGUI {
     private ArrayList<JCheckBox> checkBoxes;
     private JButton stockButton;
     private JTextArea output;
-
-    // Analysis settings
     private JComboBox<String> timeframeBox;
     private JTextField lagField;
     private JTextField thresholdField;
@@ -49,7 +47,6 @@ public class semiGUI {
     private AnalysisConfig config;
     private ArrayList<Instant> dates;
 
-    // Stock price history
     private HashMap<String, ArrayList<PricePoint>> allData;
 
     /**
@@ -58,24 +55,18 @@ public class semiGUI {
      * @throws IOException if the CSV cannot be read
      */
     public semiGUI() throws IOException {
-        // Load data
         loadedFile = AnalysisConfig.downloadPath("30Min");
         allData = DataLoader.loadData(loadedFile);
         String[] tickers = AlpacaMenu.DEFAULT_TICKERS.split(",");
 
-        // Top row
-        //starts left to right
         JPanel inputRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        //set as default dates
         startField = new JTextField("2022-01-01", 9);
         endField = new JTextField("2026-12-12", 9);
         stockButton = new JButton();
-        //dropdown for stocks
         JPopupMenu stockDropdown = buildStockPopup(tickers);
         stockButton.addActionListener(e -> stockDropdown.show(stockButton, 0, stockButton.getHeight()));
         updateStockButton();
 
-        //adds the first row
         dataThroughLabel = new JLabel();
         updateDataThrough();
         inputRow.add(dataThroughLabel);
@@ -86,7 +77,6 @@ public class semiGUI {
         inputRow.add(new JLabel("Stocks:"));
         inputRow.add(stockButton);
 
-        //Second row, for the analysis settings
         JPanel settingsRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
 
         timeframeBox = new JComboBox<>(new String[]{"30Min", "1Hour", "4Hour", "1Day"});
@@ -103,13 +93,10 @@ public class semiGUI {
         settingsRow.add(new JLabel("Min. observations:"));
         settingsRow.add(minObservationsField);
 
-        //Third row, for each calculation
         JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        //creates the buttons
         JButton overviewButton = new JButton("Overview");
         JButton rankingsButton = new JButton("Rankings");
         JButton profileButton = new JButton("Stock profile");
-        // actions for buttons will display some text
         overviewButton.addActionListener(e -> showOverview());
         rankingsButton.addActionListener(e -> showRankings());
         profileButton.addActionListener(e -> showProfile());
@@ -117,19 +104,15 @@ public class semiGUI {
         buttonRow.add(rankingsButton);
         buttonRow.add(profileButton);
 
-        //stacks rows
         JPanel top = new JPanel(new GridLayout(3, 1));
         top.add(inputRow);
         top.add(settingsRow);
         top.add(buttonRow);
 
-        //Center - text area
-        //initial text
         output = new JTextArea("Pick a date range, stocks and analysis settings, then click a button.");
         output.setEditable(false);
         output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
 
-        //sets the frame
         frame = new JFrame("Semiconductor Influence Analyzer");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setLayout(new BorderLayout());
@@ -149,24 +132,19 @@ public class semiGUI {
      * @return the pop-up that opens under the Stocks button
      */
     private JPopupMenu buildStockPopup(String[] tickers) {
-        //layout for grid, 3 columns
         JPanel grid = new JPanel(new GridLayout(0, 3));
-        //stores each checkbox and its value
         checkBoxes = new ArrayList<>();
-        //creates checkboxes for each stock
         for (int i = 0; i < tickers.length; i++) {
             JCheckBox box = new JCheckBox(tickers[i], true);
             box.addActionListener(e -> updateStockButton());
             checkBoxes.add(box);
             grid.add(box);
         }
-        //select all and clear buttons
         JButton selectAll = new JButton("Select all");
         JButton clear = new JButton("Clear");
         selectAll.addActionListener(e -> setAllBoxes(true));
         clear.addActionListener(e -> setAllBoxes(false));
 
-        //adds buttons to panel
         JPanel boxButtons = new JPanel(new FlowLayout());
         boxButtons.add(selectAll);
         boxButtons.add(clear);
@@ -186,7 +164,6 @@ public class semiGUI {
      */
     private ArrayList<String> checkedTickers() {
         ArrayList<String> checked = new ArrayList<>();
-        //goes through each checkbox and adds to list if checked
         for (int i = 0; i < checkBoxes.size(); i++) {
             if (checkBoxes.get(i).isSelected()) {
                 checked.add(checkBoxes.get(i).getText());
@@ -265,7 +242,7 @@ public class semiGUI {
             return null;
         }
 
-        // Read and validate the selected analysis settings.
+        
         AnalysisConfig newConfig;
 
         try {
@@ -277,7 +254,7 @@ public class semiGUI {
 
             newConfig = new AnalysisConfig(timeframe, lag, threshold, minObservations, filePath);
 
-            // Only load another CSV if the selected dataset has changed.
+           
             if (!filePath.equals(loadedFile)) {
                 allData = DataLoader.loadData(filePath);
                 loadedFile = filePath;
@@ -293,23 +270,19 @@ public class semiGUI {
             return null;
         }
 
-        // Keep only the checked stocks that fall between the two dates
         HashMap<String, ArrayList<PricePoint>> stocksChoosen = new HashMap<>();
         ArrayList<String> checked = checkedTickers();
 
-        //go through each checked stock
         for (int i = 0; i < checked.size(); i++) {
             String ticker = checked.get(i);
             ArrayList<PricePoint> prices = allData.get(ticker);
 
-            // A stock may not exist in every timeframe's CSV.
             if (prices == null) {
                 continue;
             }
 
             ArrayList<PricePoint> kept = new ArrayList<>();
 
-            //keeps the dates that fall within the period
             for (int j = 0; j < prices.size(); j++) {
                 Instant time = prices.get(j).getTimestamp();
 
@@ -318,8 +291,6 @@ public class semiGUI {
                 }
             }
 
-            //if prices are kept add it to stocksChoosen. This guardrail ensures that theres something from the bars,
-            // could be problamatic for stocks who don't have data in the range like Sandisk which IPO'd in 2025
             if (!kept.isEmpty()) {
                 stocksChoosen.put(ticker, kept);
             }
@@ -329,15 +300,12 @@ public class semiGUI {
             showError("At least two checked stocks need data between these dates.");
             return null;
         }
-
-        // Use the shared calendar from all stocks, not just the checked ones.
         ArrayList<Instant> newDates = new ArrayList<>();
 
         if (newConfig.isDaily()) {
             newDates = ReturnCalculator.tradingDates(allData);
         }
 
-        //sends filtered data to the return calculator
         try {
 
             HashMap<String, HashMap<Instant, Double>> returns =
@@ -387,7 +355,6 @@ public class semiGUI {
      * shows graph statistics and the 10 strongest links.
      */
     private void showOverview() {
-        //builds graph of checked stocks
         InfluenceGraph graph = buildGraph();
 
         if (graph == null) {
@@ -395,22 +362,17 @@ public class semiGUI {
         }
 
         int stocks = graph.vertexCount();
-        //Time range
         String text = "OVERVIEW: " + startField.getText() + " to " + endField.getText() + "\n\n";
-        //Graph statistics
         text += "Stocks (vertices): " + stocks + "\n";
         text += "Possible directional pairs: " + stocks * (stocks - 1) + "\n";
         text += "Influence links (edges): " + graph.edgeCount() + "\n";
         text += analysisSettings() + "\n";
 
-        //sorts edges by weight
         ArrayList<Edge> edges = graph.getAllEdges();
         edges.sort((a, b) -> Double.compare(b.getWeight(), a.getWeight()));
 
         text += "Strongest Links: (leader -> follower at " + config.lagDescription() + " lag)\n";
 
-        //prints the strongest links
-        //min makes it either 10 or if its smaller
         for (int i = 0; i < Math.min(10, edges.size()); i++) {
             text += (i + 1) + "- " + edges.get(i) + "\n";
         }
@@ -432,7 +394,6 @@ public class semiGUI {
             return;
         }
 
-        // Calculate influence rankings
         Map<String, Double> direct = InfluenceRanking.weightedOutDegree(graph);
         Map<String, Double> network = InfluenceRanking.reversedPageRank(graph);
         ArrayList<String> directOrder = InfluenceRanking.rankStocks(direct);
@@ -446,11 +407,9 @@ public class semiGUI {
         for (int i = 0; i < directOrder.size(); i++) {
             int rank = i + 1;
 
-            // direct influence
             String directStock = directOrder.get(i);
             String directScore = String.format("%.4f", direct.get(directStock));
 
-            //network influence
             String networkStock = networkOrder.get(i);
             String networkScore = String.format("%.4f", network.get(networkStock));
 
@@ -465,7 +424,6 @@ public class semiGUI {
      * and its top 5 followers and leaders.
      */
     private void showProfile() {
-        //chooses the stock to profile
         String ticker = pickStock();
 
         if (ticker == null) {
@@ -483,7 +441,6 @@ public class semiGUI {
             return;
         }
 
-        // influence rankings
         Map<String, Double> direct = InfluenceRanking.weightedOutDegree(graph);
         Map<String, Double> network = InfluenceRanking.reversedPageRank(graph);
         ArrayList<String> directOrder = InfluenceRanking.rankStocks(direct);
@@ -493,24 +450,20 @@ public class semiGUI {
         ArrayList<Edge> followers = analyzer.topFollowers(ticker, TOP_K);
         ArrayList<Edge> leaders = analyzer.topLeaders(ticker, TOP_K);
 
-        // followers and leaders
         String text = "STOCK PROFILE: " + ticker + "\n\n";
         text += analysisSettings() + "\n";
         text += "Leads (outgoing links): " + graph.outDegree(ticker) + "\n";
         text += "Led by (incoming links): " + graph.inDegree(ticker) + "\n";
 
-        //rounds 4 decimal places
         text += String.format("Direct influence:  %.4f (rank %d)%n", direct.get(ticker), directOrder.indexOf(ticker) + 1);
         text += String.format("Network influence: %.4f (rank %d)%n", network.get(ticker), networkOrder.indexOf(ticker) + 1);
 
         text += "\nTOP " + TOP_K + " FOLLOWERS (stocks " + ticker + " leads)\n";
 
-        //show followers and leaders
         for (int i = 0; i < followers.size(); i++) {
             text += (i + 1) + "- " + followers.get(i) + "\n";
         }
 
-        //if there are no followers
         if (followers.isEmpty()) {
             text += "None at or above the threshold.\n";
         }
@@ -521,7 +474,6 @@ public class semiGUI {
             text += (i + 1) + "- " + leaders.get(i) + "\n";
         }
 
-        //if there are no leaders
         if (leaders.isEmpty()) {
             text += "None at or above the threshold.\n";
         }

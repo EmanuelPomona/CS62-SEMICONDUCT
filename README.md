@@ -5,7 +5,7 @@ A project that investigates and quantifies the influence between different semic
  
 This application investigates how 30 semiconductor stocks influence one another. It loads 30-minute price bars from a CSV, converts them to returns, and measures whether each stock's return is correlated with another stock's return 30 minutes later. Positive correlations of at least 0.03 become edges in a directed weighted graph, which is used to rank stocks by influence (weighted out-degree and reversed PageRank), find each stock's top leaders and followers, and compare pairs. To run it, install Java 11 or later, open a terminal in the folder containing the `.java` files (with the data at `data/semiconductor_prices.csv`), and run `javac *.java` followed by `java Main`. The results describe historical co-movement, not causation, and are not trading advice.
 
-**Documentation:** [JavaDoc](docs/index.html)
+**Documentation:** [JavaDoc](src/docs/index.html)
 
 ## 1. Returns
  

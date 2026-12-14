@@ -1,4 +1,7 @@
 # CS62-SEMICONDUCT
+
+By: Andy Xiao, Emanuel Ling, Javi Hidalgo
+
 A project that investigates and quantifies the influence between different semiconductor assets.
 
 **Question:** when stock A moves, does stock B tend to move the same way 30 minutes later?
@@ -14,8 +17,6 @@ For closing price $P_t$:
 $$r_t = \frac{P_t - P_{t-30}}{P_{t-30}}$$
  
 **Why not use dollar changes?** A $5 move on a $100 stock is 5%. A $10 move on a $200 stock is also 5%. Percentages put stocks with different prices on the same scale.
- 
-**Gap rule:** a return is computed only when two consecutive bars are exactly 30 minutes apart. This stops overnight jumps and missing bars from being treated as 30-minute moves. Each return is stored under the later bar's timestamp.
  
 ## 2. Lead-lag correlation
  
@@ -37,13 +38,9 @@ $$\bar{x} = \frac{1}{n}\sum_t x_t, \qquad \bar{y} = \frac{1}{n}\sum_t y_t$$
 - The denominator rescales by each series' spread, so $-1 \le \rho \le 1$ and volatile stocks do not win just by moving more.
 - $+1$ is a perfect positive linear relationship, $0$ is no linear relationship, $-1$ is a perfect negative one.
  
-**Why the lag gives direction:** ordinary correlation is symmetric. Shifting one series makes it asymmetric, so $\rho_{A \to B}$ and $\rho_{B \to A}$ are computed separately and usually differ.
- 
-**Safeguards:** the result is undefined if there are fewer than 30 matched pairs or either series has zero variance. Values are clamped to $[-1, 1]$ to absorb floating-point rounding.
- 
 ## 3. Influence graph
  
-- **Vertex:** a stock. All 30 are included, even with no edges.
+- **Vertex:** a stock.
 - **Edge** $A \to B$: added when $\rho_{A \to B} \ge \tau$, where $\tau = 0.03$ by default.
 - **Weight:** $w(A, B) = \rho_{A \to B}$, stored with its observation count.
  
@@ -59,4 +56,4 @@ The graph keeps two adjacency lists, outgoing (whom does this stock lead?) and i
  
 $$S(A) = \sum_{B \,:\, A \to B} w(A, B)$$
  
-A stock scores high by leading many stocks, leading them strongly, or both.
+A stock scores high by leading many stocks.

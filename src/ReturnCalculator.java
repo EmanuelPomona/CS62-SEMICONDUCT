@@ -157,7 +157,6 @@ public class ReturnCalculator {
         if (args.length > 0) {
             timeframe = args[0];
         }
-
         String filePath = AnalysisConfig.defaultFilePath(timeframe);
         if (args.length > 1) {
             filePath = args[1];
@@ -174,18 +173,12 @@ public class ReturnCalculator {
         int totalReturns = 0;
         ArrayList<String> tickers = new ArrayList<>(returns.keySet());
         Collections.sort(tickers);
-        System.out.println("RETURN CALCULATION COMPLETE");
-        System.out.println("==============================");
-        System.out.println("Timeframe: " + timeframe);
 
         for (String ticker : tickers) {
             int count = returns.get(ticker).size();
             System.out.println(ticker + ": " + count + " returns");
             totalReturns += count;
         }
-
-        System.out.println("==============================");
-        System.out.println("Total assets: " + returns.size());
         System.out.println("Total returns: " + totalReturns);
 
         // Display the first three NVIDIA returns.

@@ -4,8 +4,6 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.io.IOException;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,14 +22,10 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 /**
- * semiGUI is a simple window for the semiconductor influence project.
+ * Simple GUI for the semiconductor project.
  */
 public class semiGUI {
-
     private static final int TOP_K = 5;
-
-    private static final ZoneId MARKET_ZONE = ZoneId.of("America/New_York");
-
     private JFrame frame;
     private JTextField startField;
     private JTextField endField;
@@ -44,23 +38,25 @@ public class semiGUI {
     private JTextField lagField;
     private JTextField thresholdField;
     private JTextField minObservationsField;
-    private JLabel dataThroughLabel;
-    private String loadedFile;
     private AnalysisConfig config;
-    private ArrayList<Instant> dates;
 
-    // Stock price history
-    private HashMap<String, ArrayList<PricePoint>> allData;
+    // Stock price history for each timeframe
+    private HashMap<String, ArrayList<PricePoint>> data30Min;
+    private HashMap<String, ArrayList<PricePoint>> data1Hour;
+    private HashMap<String, ArrayList<PricePoint>> data4Hour;
+    private HashMap<String, ArrayList<PricePoint>> data1Day;
 
     /**
-     * Loads the data and builds the window.
+     * Loads the data and builds the window
      *
-     * @throws IOException if the CSV cannot be read
+     * @throws IOException if a CSV cannot be read
      */
     public semiGUI() throws IOException {
-        // Load data
-        loadedFile = AnalysisConfig.downloadPath("30Min");
-        allData = DataLoader.loadData(loadedFile);
+        // Load data for timeframes
+        data30Min = DataLoader.loadData(AnalysisConfig.downloadPath("30Min"));
+        data1Hour = DataLoader.loadData(AnalysisConfig.downloadPath("1Hour"));
+        data4Hour = DataLoader.loadData(AnalysisConfig.downloadPath("4Hour"));
+        data1Day = DataLoader.loadData(AnalysisConfig.downloadPath("1Day"));
         String[] tickers = AlpacaMenu.DEFAULT_TICKERS.split(",");
 
         // Top row
@@ -76,9 +72,6 @@ public class semiGUI {
         updateStockButton();
 
         //adds the first row
-        dataThroughLabel = new JLabel();
-        updateDataThrough();
-        inputRow.add(dataThroughLabel);
         inputRow.add(new JLabel("Start:"));
         inputRow.add(startField);
         inputRow.add(new JLabel("End (not included):"));
@@ -86,7 +79,7 @@ public class semiGUI {
         inputRow.add(new JLabel("Stocks:"));
         inputRow.add(stockButton);
 
-        //Second row, for the analysis settings
+        //Second row for the analysis settings
         JPanel settingsRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
 
         timeframeBox = new JComboBox<>(new String[]{"30Min", "1Hour", "4Hour", "1Day"});
@@ -100,7 +93,7 @@ public class semiGUI {
         settingsRow.add(lagField);
         settingsRow.add(new JLabel("Threshold:"));
         settingsRow.add(thresholdField);
-        settingsRow.add(new JLabel("Min. observations:"));
+        settingsRow.add(new JLabel("Min observations:"));
         settingsRow.add(minObservationsField);
 
         //Third row, for each calculation
@@ -132,7 +125,6 @@ public class semiGUI {
         //sets the frame
         frame = new JFrame("Semiconductor Influence Analyzer");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setLayout(new BorderLayout());
         frame.add(top, BorderLayout.NORTH);
         frame.add(new JScrollPane(output), BorderLayout.CENTER);
         frame.setSize(1000, 700);
@@ -141,9 +133,8 @@ public class semiGUI {
     }
 
     /**
-     * Builds the Stocks dropdown: a grid of checkboxes, one per stock, with Select all
-     * and Clear buttons. The checkboxes sit inside a panel in the pop-up, so clicking
-     * one does not close it and several stocks can be picked. Every stock starts checked.
+     * Builds the Stocks dropdown 
+     * Every stock starts checked
      *
      * @param tickers the stock symbols
      * @return the pop-up that opens under the Stocks button
@@ -216,81 +207,50 @@ public class semiGUI {
     }
 
     /**
-     * Displays the newest date in the currently loaded CSV.
-     */
-    private void updateDataThrough() {
-
-        Instant latest = null;
-
-        for (ArrayList<PricePoint> prices : allData.values()) {
-
-            if (!prices.isEmpty()) {
-
-                Instant time = prices.get(prices.size() - 1).getTimestamp();
-
-                if (latest == null || time.isAfter(latest)) {
-                    latest = time;
-                }
-            }
-        }
-
-        if (latest == null) {
-            dataThroughLabel.setText("Loaded data through: N/A");
-        } else {
-            dataThroughLabel.setText("Loaded data through: " + latest.atZone(MARKET_ZONE).toLocalDate());
-        }
-    }
-
-    /**
-     * Calculates returns for the checked stocks between the two dates
-     * using the selected analysis settings.
+     * Builds influence graph from the checked stocks and date range
      *
-     * @return each checked stock's returns, or null if the input is invalid
+     * @return the graph, or null if the input is invalid
      */
-    private HashMap<String, HashMap<Instant, Double>> calculateReturns() {
+    private InfluenceGraph createGraph() {
         Instant startDate;
         Instant endDate;
 
+        //read the dates needs to convert to Instant because prices are stored with instant so we use midnight
         try {
-            startDate = LocalDate.parse(startField.getText().trim()).atStartOfDay(MARKET_ZONE).toInstant();
-            endDate = LocalDate.parse(endField.getText().trim()).atStartOfDay(MARKET_ZONE).toInstant();
+            startDate = Instant.parse(startField.getText() + "T00:00:00Z");
+            endDate = Instant.parse(endField.getText() + "T00:00:00Z");
 
         } catch (DateTimeParseException e) {
             showError("Dates must look like 2026-10-01 (year-month-day).");
             return null;
         }
 
-        if (!startDate.isBefore(endDate)) {
-            showError("The start date must be before the end date.");
-            return null;
-        }
-
-        // Read and validate the selected analysis settings.
-        AnalysisConfig newConfig;
-
+        //read the settings the user selected
         try {
             String timeframe = (String) timeframeBox.getSelectedItem();
-            int lag = Integer.parseInt(lagField.getText().trim());
-            double threshold = Double.parseDouble(thresholdField.getText().trim());
-            int minObservations = Integer.parseInt(minObservationsField.getText().trim());
+            int lag = Integer.parseInt(lagField.getText());
+            double threshold = Double.parseDouble(thresholdField.getText());
+            int minObservations = Integer.parseInt(minObservationsField.getText());
             String filePath = AnalysisConfig.downloadPath(timeframe);
-
-            newConfig = new AnalysisConfig(timeframe, lag, threshold, minObservations, filePath);
-
-            // Only load another CSV if the selected dataset has changed.
-            if (!filePath.equals(loadedFile)) {
-                allData = DataLoader.loadData(filePath);
-                loadedFile = filePath;
-                updateDataThrough();
-            }
-
-        } catch (IOException e) {
-            showError("Could not load the selected CSV. Download it using AlpacaMenu first.\n" + e.getMessage());
-            return null;
+            //update the config
+            config = new AnalysisConfig(timeframe, lag, threshold, minObservations, filePath);
 
         } catch (IllegalArgumentException e) {
             showError("Invalid analysis settings: " + e.getMessage());
             return null;
+        }
+
+        //get the data for the selected timeframe
+        HashMap<String, ArrayList<PricePoint>> allData;
+
+        if (config.getTimeframe().equals("30Min")) {
+            allData = data30Min;
+        } else if (config.getTimeframe().equals("1Hour")) {
+            allData = data1Hour;
+        } else if (config.getTimeframe().equals("4Hour")) {
+            allData = data4Hour;
+        } else {
+            allData = data1Day;
         }
 
         // Keep only the checked stocks that fall between the two dates
@@ -301,12 +261,6 @@ public class semiGUI {
         for (int i = 0; i < checked.size(); i++) {
             String ticker = checked.get(i);
             ArrayList<PricePoint> prices = allData.get(ticker);
-
-            // A stock may not exist in every timeframe's CSV.
-            if (prices == null) {
-                continue;
-            }
-
             ArrayList<PricePoint> kept = new ArrayList<>();
 
             //keeps the dates that fall within the period
@@ -331,53 +285,11 @@ public class semiGUI {
         }
 
         // Use the shared calendar from all stocks, not just the checked ones.
-        ArrayList<Instant> newDates = new ArrayList<>();
-
-        if (newConfig.isDaily()) {
-            newDates = ReturnCalculator.tradingDates(allData);
-        }
+        ArrayList<Instant> dates = ReturnCalculator.tradingDates(allData);
 
         //sends filtered data to the return calculator
-        try {
-
-            HashMap<String, HashMap<Instant, Double>> returns =
-                    ReturnCalculator.calculateReturns(stocksChoosen, newConfig, newDates);
-
-            int stocksWithReturns = 0;
-
-            for (HashMap<Instant, Double> stockReturns : returns.values()) {
-                if (!stockReturns.isEmpty()) {
-                    stocksWithReturns++;
-                }
-            }
-
-            if (stocksWithReturns < 2) {
-                showError("At least two checked stocks need usable returns. Check the timeframe and date range.");
-                return null;
-            }
-
-            config = newConfig;
-            dates = newDates;
-
-            return returns;
-
-        } catch (IllegalArgumentException e) {
-            showError(e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Builds the influence graph for the checked stocks and date range.
-     *
-     * @return the graph, or null if the input is invalid
-     */
-    private InfluenceGraph buildGraph() {
-        HashMap<String, HashMap<Instant, Double>> returns = calculateReturns();
-
-        if (returns == null) {
-            return null;
-        }
+        HashMap<String, HashMap<Instant, Double>> returns =
+                ReturnCalculator.calculateReturns(stocksChoosen, config, dates);
 
         return GraphBuilder.buildGraph(returns, dates, config);
     }
@@ -388,7 +300,7 @@ public class semiGUI {
      */
     private void showOverview() {
         //builds graph of checked stocks
-        InfluenceGraph graph = buildGraph();
+        InfluenceGraph graph = createGraph();
 
         if (graph == null) {
             return;
@@ -426,7 +338,7 @@ public class semiGUI {
      * Rankings button: shows both influence rankings side by side.
      */
     private void showRankings() {
-        InfluenceGraph graph = buildGraph();
+        InfluenceGraph graph = createGraph();
 
         if (graph == null) {
             return;
@@ -472,7 +384,7 @@ public class semiGUI {
             return;
         }
 
-        InfluenceGraph graph = buildGraph();
+        InfluenceGraph graph = createGraph();
 
         if (graph == null) {
             return;
@@ -546,16 +458,8 @@ public class semiGUI {
      * @return the chosen ticker, or null if the user cancelled or no stocks are checked
      */
     private String pickStock() {
-        //pulls current checked stock tickers
-        ArrayList<String> pickedStocks = checkedTickers();
-
-        if (pickedStocks.isEmpty()) {
-            showError("Check at least one stock in the Stocks dropdown.");
-            return null;
-        }
-
         //creates a popup with a dropdown of checked stocks
-        JComboBox<String> dropdown = new JComboBox<>(pickedStocks.toArray(new String[0]));
+        JComboBox<String> dropdown = new JComboBox<>(checkedTickers().toArray(new String[0]));
         Object[] contents = {"Pick a stock:", dropdown};
         int answer = JOptionPane.showConfirmDialog(frame, contents, "Stock profile",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -568,7 +472,7 @@ public class semiGUI {
     }
 
     /**
-     * Shows an error message in a pop-up.
+     * Shows an error message in a pop-up
      * @param message the error to show
      */
     private void showError(String message) {
@@ -583,7 +487,7 @@ public class semiGUI {
             try {
                 new semiGUI();
             } catch (IOException e) {
-                JOptionPane.showMessageDialog(null, "Could not load the initial CSV: " + e.getMessage());
+                JOptionPane.showMessageDialog(null, "Could not load the CSV files: " + e.getMessage());
             }
         });
     }

@@ -152,7 +152,7 @@ public class StockAnalyzer {
 
         // Load historical data, calculate returns,
         // and construct the influence graph.
-        InfluenceGraph graph = GraphBuilder.buildGraph(ReturnCalculator.calculateReturns(DataLoader.loadData("data/semiconductor_prices.csv")),GraphBuilder.DEFAULT);
+        InfluenceGraph graph = GraphBuilder.buildGraph(ReturnCalculator.calculateReturns(DataLoader.loadData("data/semiconductor_prices_30Min.csv")),GraphBuilder.DEFAULT);
 
         StockAnalyzer analyzer = new StockAnalyzer(graph);
 

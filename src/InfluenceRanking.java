@@ -166,7 +166,7 @@ public class InfluenceRanking {
      */
     public static void main(String[] args) throws IOException {
 
-        HashMap<String, HashMap<Instant, Double>> returns = ReturnCalculator.calculateReturns(DataLoader.loadData("data/semiconductor_prices.csv"));
+        HashMap<String, HashMap<Instant, Double>> returns = ReturnCalculator.calculateReturns(DataLoader.loadData("data/semiconductor_prices_30Min.csv"));
 
         InfluenceGraph graph = GraphBuilder.buildGraph(returns, GraphBuilder.DEFAULT);
 

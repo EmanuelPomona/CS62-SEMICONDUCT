@@ -44,7 +44,6 @@ public class GraphBuilder {
      */
     public static InfluenceGraph buildGraph (HashMap<String, HashMap<Instant, Double>> returns, ArrayList<Instant> dates, AnalysisConfig config) {
 
-        // NEW: Retrieve the threshold from the selected configuration.
         double threshold = config.getThreshold();
 
         if (!Double.isFinite(threshold) || threshold <= 0 || threshold > 1) {
@@ -64,8 +63,6 @@ public class GraphBuilder {
                 if (source.equals(target)) {
                     continue;
                 }
-
-                // NEW: Pass the trading dates and configuration to CorrelationCalculator.
                 CorrelationCalculator.CorrelationResult result = CorrelationCalculator.calculateCorrelation(returns.get(source), returns.get(target), dates, config);
 
                 if (result.isValid() && result.getCorrelation() >= threshold) {
@@ -82,21 +79,16 @@ public class GraphBuilder {
     public static void main(String[] args) throws IOException {
 
         double threshold = DEFAULT;
-
-        // NEW: Default timeframe and lag.
         String timeframe = "30Min";
         int lagPeriods = 1;
 
         if (args.length > 0) {
             threshold = Double.parseDouble(args[0]);
         }
-
-        // NEW: Allows the user to select a different timeframe.
         if (args.length > 1) {
             timeframe = args[1];
         }
 
-        // NEW: Allows the user to select a different lag.
         if (args.length > 2) {
             lagPeriods = Integer.parseInt(args[2]);
         }
@@ -106,15 +98,11 @@ public class GraphBuilder {
         if (args.length > 3) {
             filePath = args[3];
         }
-
-        // NEW: Create the analysis configuration.
         AnalysisConfig config = new AnalysisConfig(timeframe, lagPeriods, threshold, 30, filePath);
 
         HashMap<String, ArrayList<PricePoint>> stockData = DataLoader.loadData(filePath);
 
         ArrayList<Instant> dates = new ArrayList<>();
-
-        // NEW: Create the shared trading calendar for daily data.
         if (config.isDaily()) {
             dates = ReturnCalculator.tradingDates(stockData);
         }

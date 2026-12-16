@@ -7,12 +7,11 @@ import java.util.*;
 import java.util.regex.*;
 
 /**
- * Console menu for downloading historical stock bars from the Alpaca Market Data API.
- * <p>
- * The user can pick tickers, a start and end date, and a timeframe (30 minutes, 1 hour,
- * 4 hours, or 1 day). Alpaca keys (ID and KEY) are read from a {@code .env} file. The
- * downloaded bars are saved to {@code data/new_prices.csv} in the format
- * {@code timestamp,ticker,open,high,low,close,volume} so DataLoader can read them.
+ * This is a console menu for downloading stock bars from the Alpaca API.
+ * User is able to pick tickers, a start/end date, and a timeframe. Alpaca 
+ * keys are read from a .env file. The downloaded bars are saved to data/new_prices.csv 
+ * in the format timestamp, ticker, open, high, low, close, volume so DataLoader.java 
+ * can read them.
  * 
  * @author Andy, Emanuel, Javi
  * @version 1.0.0

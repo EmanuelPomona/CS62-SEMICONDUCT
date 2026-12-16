@@ -25,7 +25,7 @@ java semiGUI     # window
 
 ## Visual
 
-
+![Project Visualization](ss.png)
 
 ### Window
  

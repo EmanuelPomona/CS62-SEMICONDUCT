@@ -6,7 +6,17 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.regex.*;
 
-// Small menu to pick tickers + dates + timeframe, pull bars from Alpaca, and save a CSV for DataLoader.
+/**
+ * Console menu for downloading historical stock bars from the Alpaca Market Data API.
+ * <p>
+ * The user can pick tickers, a start and end date, and a timeframe (30 minutes, 1 hour,
+ * 4 hours, or 1 day). Alpaca keys (ID and KEY) are read from a {@code .env} file. The
+ * downloaded bars are saved to {@code data/new_prices.csv} in the format
+ * {@code timestamp,ticker,open,high,low,close,volume} so DataLoader can read them.
+ * 
+ * @author Andy, Emanuel, Javi
+ * @version 1.0.0
+ */
 public class AlpacaMenu {
 
     static final String DEFAULT_TICKERS = "NVDA,AMD,AVGO,QCOM,MRVL,ARM,TSM,INTC,GFS,UMC,MU,WDC,STX,SNDK,"
@@ -102,7 +112,7 @@ public class AlpacaMenu {
 
     static void download() throws Exception {
 
-        // Validate the dates and tickers.
+        //Validate the dates and tickers.
         LocalDate startDate = LocalDate.parse(start);
         LocalDate endDate = LocalDate.parse(end);
 
@@ -168,8 +178,12 @@ public class AlpacaMenu {
         System.out.println("Saved " + rows.size() + " rows to data/new_prices.csv");
     }
 
-    // goes through the response and separates the API details into
-    // time, price, time, open, high, low, close, and volume
+    /**
+     * goes through the JSON response and separates the API details into
+     * time, price, time, open, high, low, close, and volume
+     * @param json
+     * @param rows
+     */
     static void addBars(String json, HashMap<String, String> rows) {
         Matcher m = Pattern.compile("\"([A-Z][A-Z0-9.\\-]*)\"\\s*:\\s*\\[|\\{[^{}]*\\}").matcher(json);
         String ticker = "";
@@ -203,7 +217,8 @@ public class AlpacaMenu {
         }
     }
 
-    // gets the value of one key from a bar, like "o" -> 123.4
+    // returns the value of one key from a bar, like "o" -> 123.4 in a single bar's JSON
+    // returns null if missing
     static String field(String bar, String name) {
         Matcher m = Pattern.compile("\"" + name + "\"\\s*:\\s*\"?([^,}\"]+)").matcher(bar);
 

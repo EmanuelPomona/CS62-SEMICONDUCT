@@ -23,6 +23,10 @@ java Main        # terminal
 java semiGUI     # window
 ```
 
+## Visual
+
+
+
 ### Window
  
 Pick a date range (the end date is not included), stocks, timeframe, lag, threshold and minimum observations. Then click **Overview** (graph statistics and 10 strongest edges), **Rankings** (both methods side by side) or **Stock profile** (one stock's ranks, top 5 leaders and top 5 followers).

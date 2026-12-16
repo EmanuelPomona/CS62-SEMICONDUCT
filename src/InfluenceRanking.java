@@ -12,6 +12,9 @@ import java.util.Map;
  * The weighted out-degree algo measures direct influence by summing outgoing edge weights whereas the pagerank algo
  * measures network-wide influence by distibuting the ranking scores. Then it stores the calculated influence scores in HashMaps
  * and sorts the stocks in descending order using the scores.
+ * 
+ * @author Emanuel, Javi, Andy
+ * @version 1.00
  */
 public class InfluenceRanking {
 

@@ -4,6 +4,9 @@
  * The source stock is the potential leader, the destination stock is the
  * potential follower (its return 30 minutes later), and the weight is the
  * lead-lag Pearson correlation between them.
+ * 
+ * @author Emanuel, Javi, Andy
+ * @version 1.00
  */
 public class Edge {
 

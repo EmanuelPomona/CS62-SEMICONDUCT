@@ -3,6 +3,9 @@ import java.nio.file.Paths;
 
 /**
  * Stores the settings for one stock influence experiment.
+ * 
+ * @author Emanuel, Javi, Andy
+ * @version 1.00
  */
 public class AnalysisConfig {
 
@@ -16,28 +19,22 @@ public class AnalysisConfig {
     public static final int DEFAULT_MIN_OBSERVATIONS = 30;
 
     /**
-     * Creates an analysis configuration.
-     * A lag of one means one selected bar period.
+     * Creates an analysis configuration. Lag = 1 implies that one block period.
      */
     public AnalysisConfig(String timeframe, int lagPeriods, double threshold, int minObservations, String filePath) {
-
         intervalMinutes(timeframe);
         if (lagPeriods < 1) {
             throw new IllegalArgumentException("Lag must be at least one period.");
         }
-
         if (!Double.isFinite(threshold)|| threshold <= 0 || threshold > 1) {
             throw new IllegalArgumentException("Threshold must be in (0, 1].");
         }
-
         if (minObservations < 3) {
             throw new IllegalArgumentException("Minimum observations must be at least 3.");
         }
-
         if (filePath == null || filePath.trim().isEmpty()) {
             throw new IllegalArgumentException("CSV path cannot be empty.");
         }
-
         this.timeframe = timeframe;
         this.lagPeriods = lagPeriods;
         this.threshold = threshold;
@@ -50,7 +47,6 @@ public class AnalysisConfig {
      * Daily data uses trading dates instead.
      */
     public static int intervalMinutes(String timeframe) {
-
         if ("30Min".equals(timeframe)) {
             return 30;
         } else if ("1Hour".equals(timeframe)) {
@@ -60,7 +56,6 @@ public class AnalysisConfig {
         } else if ("1Day".equals(timeframe)) {
             return 0;
         }
-
         throw new IllegalArgumentException("Choose 30Min, 1Hour, 4Hour or 1Day.");
     }
 
@@ -68,7 +63,6 @@ public class AnalysisConfig {
      * Returns the standard output path for a timeframe.
      */
     public static String downloadPath(String timeframe) {
-
         intervalMinutes(timeframe);
         return "data/semiconductor_prices_" + timeframe + ".csv";
     }
@@ -78,9 +72,7 @@ public class AnalysisConfig {
      * 30-minute CSV has not been downloaded.
      */
     public static String defaultFilePath(String timeframe) {
-
         String path = downloadPath(timeframe);
-
         if (timeframe.equals("30Min") && !Files.exists(Paths.get(path))) {
             return "data/semiconductor_prices.csv";
         }
@@ -119,7 +111,6 @@ public class AnalysisConfig {
      * Returns a description of the selected lag.
      */
     public String lagDescription() {
-
         if (isDaily()) {
             return lagPeriods + " trading day(s)";
         }
@@ -130,7 +121,6 @@ public class AnalysisConfig {
      * Creates a new configuration with only the lag changed.
      */
     public AnalysisConfig withLag(int lag) {
-
         return new AnalysisConfig(timeframe, lag, threshold, minObservations, filePath);
     }
 }

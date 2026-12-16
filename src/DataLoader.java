@@ -11,6 +11,9 @@ import java.util.HashMap;
 /**
  * 
  * DataLoader Class loads historical stock prices from the CSV file into a HashMap
+ * 
+ * @author Emanuel, Javi, Andy
+ * @version 1.00
  */
 public class DataLoader {
 

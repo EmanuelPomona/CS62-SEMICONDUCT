@@ -15,6 +15,9 @@ import java.util.TreeSet;
  * $100 and $105 and the return is 5%, and asset Y could be $200 and $210 and so the return is also 5% however their dollar
  * movement is NOT the same so thats why we need to calculate their percentages. This is calculated using current minus previous divided by previous.
  * 
+ * @author Emanuel, Javi, Andy
+ * @version 1.00
+ * 
  * The class supports 30-minute, 1-hour, 4-hour and daily returns.
  */
 public class ReturnCalculator {
@@ -152,16 +155,8 @@ public class ReturnCalculator {
     }
 
     public static void main(String[] args) throws IOException {
-
         String timeframe = "30Min";
-        if (args.length > 0) {
-            timeframe = args[0];
-        }
         String filePath = AnalysisConfig.defaultFilePath(timeframe);
-        if (args.length > 1) {
-            filePath = args[1];
-        }
-
         AnalysisConfig config = new AnalysisConfig(timeframe, 1, 0.03, 30, filePath);
         HashMap<String, ArrayList<PricePoint>> stockData = DataLoader.loadData(filePath);
         ArrayList<Instant> dates = new ArrayList<>();
@@ -169,31 +164,28 @@ public class ReturnCalculator {
             dates = tradingDates(stockData);
         }
 
-        HashMap<String, HashMap<Instant, Double>> returns = calculateReturns(stockData, config, dates);
-        int totalReturns = 0;
-        ArrayList<String> tickers = new ArrayList<>(returns.keySet());
-        Collections.sort(tickers);
+        String[] tickers = {"NVDA", "AAPL", "MSFT"};
+        HashMap<String, ArrayList<PricePoint>> testData = new HashMap<>();
+        for (String ticker : tickers) {
+            if (stockData.containsKey(ticker)) {
+                testData.put(ticker, stockData.get(ticker));
+            }
+        }
+        HashMap<String, HashMap<Instant, Double>> returns = calculateReturns(testData, config, dates);
 
         for (String ticker : tickers) {
-            int count = returns.get(ticker).size();
-            System.out.println(ticker + ": " + count + " returns");
-            totalReturns += count;
-        }
-        System.out.println("Total returns: " + totalReturns);
+            if (!returns.containsKey(ticker)) {
+                continue;
+            }
 
-        // Display the first three NVIDIA returns.
-        if (returns.containsKey("NVDA")) {
-            HashMap<Instant, Double> nvdaReturns = returns.get("NVDA");
-            ArrayList<Instant> timestamps = new ArrayList<>(nvdaReturns.keySet());
+            HashMap<Instant, Double> tickerReturns = returns.get(ticker);
+            ArrayList<Instant> timestamps = new ArrayList<>(tickerReturns.keySet());
             Collections.sort(timestamps);
-            System.out.println("\nSample NVDA returns:");
-
+            System.out.println("\n" + ticker + ": " + tickerReturns.size() + " returns");
             for (int i = 0; i < Math.min(3, timestamps.size()); i++) {
                 Instant timestamp = timestamps.get(i);
-                double value = nvdaReturns.get(timestamp);
-                System.out.printf("%s | %+.4f%%%n", timestamp, value * 100);
+                System.out.println(timestamp + ": " + tickerReturns.get(timestamp));
             }
         }
     }
-
 }

@@ -23,6 +23,9 @@ import javax.swing.SwingUtilities;
 
 /**
  * Simple GUI for the semiconductor project.
+ * 
+ * @author Emanuel, Javi, Andy
+ * @version 1.00
  */
 public class semiGUI {
     private static final int TOP_K = 5;

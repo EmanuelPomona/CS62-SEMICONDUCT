@@ -3,6 +3,9 @@ import java.time.Instant;
 /**
  * 
  * PricePoint Class represents a stock's closing price at a specific timestamp.
+ * 
+ * @author Emanuel, Javi, Andy
+ * @version 1.00
  */
 public class PricePoint {
 

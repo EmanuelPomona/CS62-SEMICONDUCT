@@ -11,6 +11,9 @@ import java.util.List;
  * lead?) and incoming (who leads this stock?). Storing both makes "top-k leaders"
  * and "top-k followers" lookups quick without scanning every edge.
  * There is at most one edge per ordered pair (A -> B), and no self-loops.
+ * 
+ * @author Emanuel, Javi, Andy
+ * @version 1.00
  */
 public class InfluenceGraph {
 

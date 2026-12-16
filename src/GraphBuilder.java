@@ -8,12 +8,12 @@ import java.util.HashMap;
 /**
  * 
  * GraphBuilder class creates the directed weighted graph using historical stock returns. 
- * It traverses every possible ordered pair of stocks and uses the CorrelationCalculator class to
- * calculate their lead-lag correlations based on the selected timeframe and lag. If a correlation meets the selected threshold,
- * then it creates an edge and adds it to the influence graph. All stocks are included as vertices,
- * regardless of their relationships.
- * 
- * The class supports 30-minute, 1-hour, 4-hour and daily timeframes.
+ * It goes through every possible ordered pair of stocks and uses the CorrelationCalculator class to
+ * calculate their lead-lag correlations. If correlation meets the threshold,
+ * then it creates an edge and adds it to the influence graph. All stocks are included as vertices.
+ *
+ * @author Emanuel, Javi, Andy
+ * @version 1.00
  */
 public class GraphBuilder {
 
@@ -21,21 +21,18 @@ public class GraphBuilder {
 
     /**
      * Builds an influence graph using the default 30-minute timeframe and lag.
-     * This method is retained so that existing classes can still use it.
      *
      * @param returns historical stock returns organized by ticker
      * @param threshold minimum correlation required to create an edge
      * @return the directed weighted influence graph
      */
     public static InfluenceGraph buildGraph (HashMap<String, HashMap<Instant, Double>> returns, double threshold) {
-
         AnalysisConfig config = new AnalysisConfig("30Min", 1, threshold, 30, "data/semiconductor_prices.csv");
-
         return buildGraph(returns, new ArrayList<Instant>(), config);
     }
 
     /**
-     * Builds an influence graph using the selected analysis configuration.
+     * Builds an influence graph using the analysis configuration.
      *
      * @param returns historical stock returns organized by ticker
      * @param dates the chronological list of trading dates for daily data
@@ -43,21 +40,16 @@ public class GraphBuilder {
      * @return the directed weighted influence graph
      */
     public static InfluenceGraph buildGraph (HashMap<String, HashMap<Instant, Double>> returns, ArrayList<Instant> dates, AnalysisConfig config) {
-
         double threshold = config.getThreshold();
-
         if (!Double.isFinite(threshold) || threshold <= 0 || threshold > 1) {
             throw new IllegalArgumentException("Threshold must be in (0, 1].");
         }
 
         InfluenceGraph graph = new InfluenceGraph();
-
         for (String ticker : returns.keySet()) {
             graph.addVertex(ticker);
         }
-
         ArrayList <String> tickers = graph.getVertices();
-
         for (String source : tickers) {
             for (String target : tickers) {
                 if (source.equals(target)) {
@@ -71,7 +63,6 @@ public class GraphBuilder {
                 }
             }
         }
-
         return graph;
 
     }
@@ -81,51 +72,34 @@ public class GraphBuilder {
         double threshold = DEFAULT;
         String timeframe = "30Min";
         int lagPeriods = 1;
-
         if (args.length > 0) {
             threshold = Double.parseDouble(args[0]);
         }
         if (args.length > 1) {
             timeframe = args[1];
         }
-
         if (args.length > 2) {
             lagPeriods = Integer.parseInt(args[2]);
         }
-
         String filePath = AnalysisConfig.defaultFilePath(timeframe);
-
         if (args.length > 3) {
             filePath = args[3];
         }
         AnalysisConfig config = new AnalysisConfig(timeframe, lagPeriods, threshold, 30, filePath);
-
         HashMap<String, ArrayList<PricePoint>> stockData = DataLoader.loadData(filePath);
-
         ArrayList<Instant> dates = new ArrayList<>();
         if (config.isDaily()) {
             dates = ReturnCalculator.tradingDates(stockData);
         }
 
         HashMap<String, HashMap<Instant, Double>> returns = ReturnCalculator.calculateReturns(stockData, config, dates);
-
         InfluenceGraph graph = buildGraph(returns, dates, config);
-
-        System.out.println("INFLUENCE GRAPH CONSTRUCTION COMPLETE");
         System.out.println("Timeframe: " + timeframe);
-        System.out.println("Lag: " + config.lagDescription());
-        System.out.println("Minimum observations: " + config.getMinObservations());
-        System.out.printf("Correlation threshold: %.4f%n", threshold);
-        System.out.println("Vertices: " + graph.vertexCount());
-        System.out.println("Directional pairs evaluated: " + (long) graph.vertexCount() * (graph.vertexCount() - 1));
+        System.out.println("Directions evaluated: " + (long) graph.vertexCount() * (graph.vertexCount() - 1));
         System.out.println("Edges: " + graph.edgeCount());
-
         ArrayList<Edge> edges = graph.getAllEdges();
-
         edges.sort(Comparator.comparingDouble(Edge::getWeight).reversed());
-
         System.out.println("\nTop 10 strongest edges:");
-
         for (int i = 0; i < Math.min(10, edges.size()); i++) {
             System.out.println(edges.get(i));
         }
